@@ -13,7 +13,7 @@ if [[ -z "$JAVAC_BIN" || ! -f "$JAVAC_BIN" ]]; then printf 'Java compiler was no
 mkdir -p "$BUILD_DIR/classes/META-INF" "$BUILD_DIR/fat"
 SEP=":"; [[ "${RUNNER_OS:-}" == "Windows" ]] && SEP=";"
 CP="$RUNTIME_JAR"; for dependency in "$DEPENDENCY_DIR"/*.jar; do CP="$CP$SEP$dependency"; done
-"$JAVAC_BIN" --release 11 -cp "$CP" -d "$BUILD_DIR/classes" native-src/MqttSdkPlugin.java
+"$JAVAC_BIN" --release 11 -cp "$CP" -d "$BUILD_DIR/classes" src/MqttSdkPlugin.java
 cp META-INF/zpe-native-plugin.properties "$BUILD_DIR/classes/META-INF/"
 for dependency in "$DEPENDENCY_DIR"/*.jar; do unzip -q -o "$dependency" -d "$BUILD_DIR/fat"; done
 cp -R "$BUILD_DIR/classes/." "$BUILD_DIR/fat/"
