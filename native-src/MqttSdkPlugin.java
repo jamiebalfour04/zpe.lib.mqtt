@@ -6,11 +6,14 @@ import jamiebalfour.zpe.plugin.Value;
 import org.fusesource.mqtt.client.BlockingConnection;
 import org.fusesource.mqtt.client.MQTT;
 import org.fusesource.mqtt.client.QoS;
+import org.fusesource.mqtt.client.Message;
+import org.fusesource.mqtt.client.Topic;
 
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.TimeUnit;
 
 /** MQTT plugin implemented against ZPE's host-neutral Java SDK. */
 public final class MqttSdkPlugin implements NativePlugin {
@@ -53,6 +56,38 @@ public final class MqttSdkPlugin implements NativePlugin {
         return Value.bool(false);
       }
     }
+    if ("subscribe".equals(method)) {
+      try {
+        if (state.connection == null) return Value.bool(false);
+        state.connection.subscribe(new Topic[]{new Topic(string(arguments, 0), qos(arguments, 1))});
+        return Value.bool(true);
+      } catch (Exception exception) {
+        return Value.bool(false);
+      }
+    }
+    if ("unsubscribe".equals(method)) {
+      try {
+        if (state.connection == null) return Value.bool(false);
+        state.connection.unsubscribe(new String[]{string(arguments, 0)});
+        return Value.bool(true);
+      } catch (Exception exception) {
+        return Value.bool(false);
+      }
+    }
+    if ("receive".equals(method)) {
+      try {
+        if (state.connection == null) return Value.nil();
+        Message message = state.connection.receive(number(arguments, 0), TimeUnit.MILLISECONDS);
+        if (message == null) return Value.nil();
+        try {
+          return Value.list(List.of(Value.string(message.getTopic()), Value.string(new String(message.getPayload()))));
+        } finally {
+          message.ack();
+        }
+      } catch (Exception exception) {
+        return Value.nil();
+      }
+    }
     throw new IllegalArgumentException("Unknown method '" + method + "' on " + type + ".");
   }
 
@@ -65,6 +100,14 @@ public final class MqttSdkPlugin implements NativePlugin {
 
   private static String string(List<Value> values, int index) { return String.valueOf(values.get(index).value()); }
   private static long number(List<Value> values, int index) { return ((Number) values.get(index).value()).longValue(); }
+  private static QoS qos(List<Value> values, int index) {
+    switch ((int) number(values, index)) {
+      case 0: return QoS.AT_MOST_ONCE;
+      case 1: return QoS.AT_LEAST_ONCE;
+      case 2: return QoS.EXACTLY_ONCE;
+      default: throw new IllegalArgumentException("MQTT QoS must be 0, 1, or 2.");
+    }
+  }
 
   private static PluginDescriptor createDescriptor() {
     List<PluginDescriptor.Method> methods = List.of(
@@ -75,7 +118,14 @@ public final class MqttSdkPlugin implements NativePlugin {
             new PluginDescriptor.Parameter("password", "string", false)), "boolean"),
         new PluginDescriptor.Method("publish", List.of(
             new PluginDescriptor.Parameter("topic", "string", false),
-            new PluginDescriptor.Parameter("message", "string", false)), "boolean"));
+            new PluginDescriptor.Parameter("message", "string", false)), "boolean"),
+        new PluginDescriptor.Method("subscribe", List.of(
+            new PluginDescriptor.Parameter("topic", "string", false),
+            new PluginDescriptor.Parameter("qos", "number", false)), "boolean"),
+        new PluginDescriptor.Method("unsubscribe", List.of(
+            new PluginDescriptor.Parameter("topic", "string", false)), "boolean"),
+        new PluginDescriptor.Method("receive", List.of(
+            new PluginDescriptor.Parameter("timeout", "number", false)), "list"));
     return PluginDescriptor.builder("libMQTT", "1.0")
         .capabilities(PluginInfo.OBJECTS)
         .object(new PluginDescriptor.ObjectType("mqtt", List.of(), List.of(), methods))
