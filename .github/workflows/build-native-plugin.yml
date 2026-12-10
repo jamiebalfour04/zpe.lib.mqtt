@@ -1,0 +1,91 @@
+name: Build native MQTT plugin
+
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      target_os:
+        description: Build one target or all native plugin targets
+        required: false
+        default: all
+        type: choice
+        options: [all, macos, windows, linux]
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS ARM64 dylib
+            target: macos
+            os: macos-15
+            artifact: zpe-lib-mqtt-macos-arm64
+            output: build/native/zpe.lib.mqtt.dylib
+          - name: Windows x64 DLL
+            target: windows
+            os: windows-2022
+            artifact: zpe-lib-mqtt-windows-x64
+            output: build/native/zpe.lib.mqtt.dll
+          - name: Linux x64 shared library
+            target: linux
+            os: ubuntu-24.04
+            artifact: zpe-lib-mqtt-linux-x64
+            output: build/native/zpe.lib.mqtt.so
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+        if: ${{ inputs.target_os == '' || inputs.target_os == 'all' || inputs.target_os == matrix.target }}
+      - uses: actions/checkout@v5
+        if: ${{ inputs.target_os == '' || inputs.target_os == 'all' || inputs.target_os == matrix.target }}
+        with:
+          repository: jamiebalfour04/ZPE-Programming-Environment
+          token: ${{ secrets.ZPE_SDK_TOKEN || github.token }}
+          ref: main
+          path: zpe-runtime
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Build ZPE native plugin SDK
+        shell: bash
+        run: |
+          mkdir -p zpe-tool/resources/jamiebalfour/zpe/core/plugins/templates
+          cp zpe-runtime/build/zpe.jar zpe-tool/zpe-sdk-builder.jar
+          cp zpe-runtime/src/files/native-plugin/NativePluginGraalAdapter.java.template zpe-tool/resources/jamiebalfour/zpe/core/plugins/templates/
+          cp zpe-runtime/examples/native-plugins/zpnative.h zpe-runtime/examples/native-plugins/zpnative-graal-shim.c zpe-tool/resources/jamiebalfour/zpe/core/plugins/templates/
+          jar uf zpe-tool/zpe-sdk-builder.jar -C zpe-tool/resources jamiebalfour/zpe/core/plugins/templates
+          echo "ZPE_RUNTIME_JAR=$GITHUB_WORKSPACE/zpe-tool/zpe-sdk-builder.jar" >> "$GITHUB_ENV"
+          echo "ZPE_BUILDER_CP=$GITHUB_WORKSPACE/zpe-tool/zpe-sdk-builder.jar" >> "$GITHUB_ENV"
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          version: "25.0"
+          distribution: graalvm
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          native-image-job-reports: "true"
+      - name: Enable MSVC x64 toolchain
+        if: ${{ runner.os == 'Windows' }}
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles}\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64
+          "PATH=$env:PATH" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          "INCLUDE=$env:INCLUDE" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          "LIB=$env:LIB" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Download MQTT dependency
+        shell: bash
+        run: ./download-native-dependencies.sh build/native-dependencies
+      - name: Build native MQTT plugin
+        shell: bash
+        env:
+          ZPE_DEPENDENCY_DIR: build/native-dependencies
+          BUILD_DIR: build/native
+        run: ./build-native-generic.sh
+      - name: Verify native plugin
+        run: test -f "${{ matrix.output }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.output }}
+          if-no-files-found: error
+          retention-days: 30

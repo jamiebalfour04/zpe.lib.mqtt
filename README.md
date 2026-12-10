@@ -11,7 +11,7 @@
 <h2>Installation</h2>
 
 <p>
-  Place <strong>zpe.lib.mqtt.jar</strong> in your ZPE native-plugins folder and restart ZPE.
+  Place <strong>zpe.lib.mqtt.jar</strong> in your ZPE <strong>plugins</strong> folder and restart ZPE.
 </p>
 
 <p>
