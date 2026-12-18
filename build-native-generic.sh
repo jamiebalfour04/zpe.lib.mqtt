@@ -19,7 +19,8 @@ CP="$RUNTIME_JAR"; for dependency in "$DEPENDENCY_DIR"/*.jar; do CP="$CP$SEP$dep
 "$JAVAC_BIN" --release 11 -cp "$CP" -d "$BUILD_DIR/classes" src/MqttSdkPlugin.java
 cp META-INF/zpe-native-plugin.properties "$BUILD_DIR/classes/META-INF/"
 for dependency in "$DEPENDENCY_DIR"/*.jar; do
-  (cd "$BUILD_DIR/fat" && "$JAR_BIN" xf "$(cd "$(dirname "$dependency")" && pwd)/$(basename "$dependency")")
+  dependency_path="$(cd "$(dirname "$dependency")" && pwd)/$(basename "$dependency")"
+  (cd "$BUILD_DIR/fat" && "$JAR_BIN" xf "$dependency_path")
 done
 cp -R "$BUILD_DIR/classes/." "$BUILD_DIR/fat/"
 jar cf "$BUILD_DIR/zpe.lib.mqtt.jar" -C "$BUILD_DIR/fat" .
