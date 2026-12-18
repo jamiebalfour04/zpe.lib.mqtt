@@ -49,6 +49,9 @@ end if
 <h2>Notes</h2>
 
 <ul>
-  <li>Uses blocking MQTT connection.</li>
-  <li>Supports QoS AT_LEAST_ONCE publishing.</li>
+  <li>Uses a blocking MQTT connection.</li>
+  <li>Supports QoS AT_LEAST_ONCE publishing and QoS 0, 1 and 2 subscriptions.</li>
+  <li>Use <code>disconnect()</code> to close a connection explicitly.</li>
+  <li>Use <code>last_error()</code> after a failed operation to inspect the error.</li>
+  <li>Messages are encoded and decoded as UTF-8.</li>
 </ul>
